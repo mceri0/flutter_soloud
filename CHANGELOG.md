@@ -1,3 +1,8 @@
+## 5.5.2+formant (fork for Chenaniah)
+
+### Added
+- **Pitch shift filter**: `formant` keeps the timbre of a shifted voice (0, the default, lets it move with the pitch as before), and `block` sets the length of the analysis block (longer is cleaner on voices, costs more CPU; default 0.12 s as before).
+
 ## 5.5.2 (7 Dec 2026)
 
 ### Added

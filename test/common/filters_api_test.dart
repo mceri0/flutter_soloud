@@ -270,6 +270,8 @@ final List<_Filter> _filters = [
             PitchShiftEnum.wet => _globals.pitchShiftFilter.wet,
             PitchShiftEnum.shift => _globals.pitchShiftFilter.shift,
             PitchShiftEnum.semitones => _globals.pitchShiftFilter.semitones,
+            PitchShiftEnum.formant => _globals.pitchShiftFilter.formant,
+            PitchShiftEnum.block => _globals.pitchShiftFilter.block,
           },
           (f, h) => switch (e) {
             PitchShiftEnum.wet => f.pitchShiftFilter.wet(soundHandle: h),
@@ -277,6 +279,10 @@ final List<_Filter> _filters = [
             PitchShiftEnum.semitones => f.pitchShiftFilter.semitones(
               soundHandle: h,
             ),
+            PitchShiftEnum.formant => f.pitchShiftFilter.formant(
+              soundHandle: h,
+            ),
+            PitchShiftEnum.block => f.pitchShiftFilter.block(soundHandle: h),
           },
         ),
     ],

@@ -109,6 +109,8 @@ Pitch shift without changing speed. Not part of stock SoLoud; implemented in
 | wet | 0 | 1 | 1 | |
 | shift | 0.1 | 3 | 1 | frequency multiplier; 1 = no shift |
 | semitones | -39.863 | 19.0195 | 0 | the shift range in semitones; linked to shift: `semitones = 12 * log2(shift)`; setting one updates the other |
+| formant | 0 | 4 | 0 | 0 = formants follow the pitch; above 0 they are kept, then multiplied by this value (1 keeps a voice's timbre; with a play speed, `1 / speed` brings them back) |
+| block | 0.06 | 0.3 | 0.12 | analysis block in seconds: longer is cleaner on voices and costs more CPU; changing it restarts the stretcher |
 
 Tempo-without-pitch-change:
 

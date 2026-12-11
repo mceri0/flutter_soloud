@@ -17,6 +17,9 @@
 //              work, each channel shifted independently;
 //   params     out-of-range values are rejected; changing SHIFT while
 //              running takes effect;
+//   formant    FORMANT (formants kept, then scaled) and BLOCK (longer
+//              analysis blocks) leave the pitch shift as it was; both reject
+//              out-of-range values and a new instance takes the parent's;
 //   probes     a new instance takes the parent's WET; the SEMITONES range is
 //              the SHIFT range in semitones and each maps into the other.
 //
@@ -348,12 +351,49 @@ void caseProbes() {
     CHECK(allFinite(out), "SEMITONES max produced NaN/Inf");
 }
 
+void caseFormant() {
+    expectShift("shift 1.5, formant 1", {{PitchShift::SHIFT, 1.5f}, {PitchShift::FORMANT, 1.f}}, 1.5);
+    expectShift("shift 0.75, formant 1.2",
+                {{PitchShift::SHIFT, 0.75f}, {PitchShift::FORMANT, 1.2f}}, 0.75);
+    expectShift("shift 1.5, block 0.2", {{PitchShift::SHIFT, 1.5f}, {PitchShift::BLOCK, 0.2f}}, 1.5);
+    expectShift("shift 1.19, formant 1.09, block 0.2",
+                {{PitchShift::SHIFT, 1.189207f}, {PitchShift::FORMANT, 1.0905f},
+                 {PitchShift::BLOCK, 0.2f}},
+                1.189207);
+
+    PitchShift f;
+    std::unique_ptr<SoLoud::FilterInstance> inst(f.createInstance());
+    CHECK(inst->getFilterParameter(PitchShift::FORMANT) == 0.f, "FORMANT default %g",
+          inst->getFilterParameter(PitchShift::FORMANT));
+    CHECK(std::fabs(inst->getFilterParameter(PitchShift::BLOCK) - 0.12f) < 1e-6f,
+          "BLOCK default %g", inst->getFilterParameter(PitchShift::BLOCK));
+    const struct { unsigned id; float v; } bad[] = {
+        {PitchShift::FORMANT, -1.f}, {PitchShift::FORMANT, 5.f},
+        {PitchShift::BLOCK, 0.01f}, {PitchShift::BLOCK, 1.f},
+    };
+    for (auto &b : bad) {
+        const float before = inst->getFilterParameter(b.id);
+        inst->setFilterParameter(b.id, b.v);
+        CHECK(inst->getFilterParameter(b.id) == before, "param %u accepted out-of-range %f", b.id,
+              b.v);
+        CHECK(f.setParam(b.id, b.v) == SoLoud::INVALID_PARAMETER, "setParam %u %f accepted",
+              b.id, b.v);
+    }
+    CHECK(f.setParam(PitchShift::FORMANT, 1.f) == SoLoud::SO_NO_ERROR, "setParam formant 1");
+    CHECK(f.setParam(PitchShift::BLOCK, 0.2f) == SoLoud::SO_NO_ERROR, "setParam block 0.2");
+    std::unique_ptr<SoLoud::FilterInstance> i2(f.createInstance());
+    CHECK(i2->getFilterParameter(PitchShift::FORMANT) == 1.f, "parent FORMANT not used");
+    CHECK(std::fabs(i2->getFilterParameter(PitchShift::BLOCK) - 0.2f) < 1e-6f,
+          "parent BLOCK not used");
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
     const struct { const char *name; void (*fn)(); } cases[] = {
         {"ratio", caseRatio}, {"semitones", caseSemitones}, {"wet", caseWet},
-        {"blocks", caseBlocks}, {"params", caseParams}, {"probes", caseProbes},
+        {"blocks", caseBlocks}, {"params", caseParams}, {"formant", caseFormant},
+        {"probes", caseProbes},
     };
     const char *only = argc > 1 ? argv[1] : nullptr;
     int ran = 0;
