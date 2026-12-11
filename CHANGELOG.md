@@ -1,5 +1,8 @@
 ## 5.5.3 (unreleased)
 
+### Added
+- **Pitch shift filter**: `formant` keeps the timbre of a shifted voice (0, the default, lets it move with the pitch as before), and `block` sets the length of the analysis block (longer is cleaner on voices, costs more CPU; default 0.12 s as before).
+
 ### Fixes
 - **iOS**: the app no longer freezes, sometimes for more than 2 seconds, when the audio route changes (headphones or a Bluetooth device connected or disconnected). Thanks to @AndrzejKaczynski #645
 - **Pull and buffer streams**: no more click, sometimes loud, in the right channel when a stream starts playing, or when its data turns out to have more channels than the stream was set up with #646. Thanks to @Zekfad #643

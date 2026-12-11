@@ -10,6 +10,12 @@ namespace {
 // SEMITONES value maps back into the SHIFT range.
 constexpr float kMinShift = 0.1f;
 constexpr float kMaxShift = 3.f;
+constexpr float kMaxFormant = 4.f;
+// presetDefault() of signalsmith-stretch: 0.12 s blocks every 0.03 s.
+constexpr float kDefBlock = 0.12f;
+constexpr float kMinBlock = 0.06f;
+constexpr float kMaxBlock = 0.3f;
+constexpr float kInterval = 0.03f;
 
 float semitonesToShift(float semitones) {
   const float shift = (float)pow(2., semitones / 12.);
@@ -19,10 +25,12 @@ float semitonesToShift(float semitones) {
 
 PitchShiftInstance::PitchShiftInstance(PitchShift *aParent) {
   mParent = aParent;
-  initParams(3);
+  initParams(5);
   mParam[PitchShift::WET] = aParent->mWet;
   mParam[PitchShift::SHIFT] = aParent->mShift;
   mParam[PitchShift::SEMITONES] = aParent->mSemitones;
+  mParam[PitchShift::FORMANT] = aParent->mFormant;
+  mParam[PitchShift::BLOCK] = aParent->mBlock;
   mOutputBuffer.resize(SAMPLE_GRANULARITY * MAX_CHANNELS, 0.0f);
 }
 
@@ -41,12 +49,27 @@ void PitchShiftInstance::filter(float *aBuffer, unsigned int aSamples,
   const unsigned int channels =
       aChannels > MAX_CHANNELS ? MAX_CHANNELS : aChannels;
 
-  // Reconfigure the stretcher if sample rate or channel count changes
-  if (mChannelCount != channels || mSampleRate != aSamplerate) {
+  // Reconfigure the stretcher if sample rate, channel count or block changes
+  const float block = mParam[PitchShift::BLOCK];
+  if (mChannelCount != channels || mSampleRate != aSamplerate ||
+      mConfiguredBlock != block) {
     mChannelCount = channels;
     mSampleRate = aSamplerate;
+    mConfiguredBlock = block;
     mLastShift = -1.0f;
-    mStretch.presetDefault(static_cast<int>(channels), aSamplerate);
+    mLastFormant = -1.0f;
+    mStretch.configure(static_cast<int>(channels),
+                       static_cast<int>(aSamplerate * block),
+                       static_cast<int>(aSamplerate * kInterval));
+  }
+
+  const float formant = mParam[PitchShift::FORMANT];
+  if (formant != mLastFormant) {
+    mLastFormant = formant;
+    if (formant > 0.0f)
+      mStretch.setFormantFactor(formant, true);
+    else
+      mStretch.setFormantFactor(1.0f, false);
   }
 
   // Set the pitch shift factor only when it changes
@@ -123,6 +146,13 @@ void PitchShiftInstance::setFilterParameter(unsigned int aAttributeId,
     mParam[PitchShift::SEMITONES] = aValue;
     mParam[PitchShift::SHIFT] = semitonesToShift(aValue);
     break;
+  case PitchShift::FORMANT:
+  case PitchShift::BLOCK:
+    if (aValue < mParent->getParamMin(aAttributeId) ||
+        aValue > mParent->getParamMax(aAttributeId))
+      return;
+    mParam[aAttributeId] = aValue;
+    break;
   }
 
   mParamChanged |= 1ULL << (aAttributeId < 63 ? aAttributeId : 63);
@@ -147,11 +177,21 @@ SoLoud::result PitchShift::setParam(unsigned int aParamIndex, float aValue) {
     mSemitones = aValue;
     mShift = semitonesToShift(mSemitones);
     break;
+  case FORMANT:
+    if (aValue < getParamMin(FORMANT) || aValue > getParamMax(FORMANT))
+      return SoLoud::INVALID_PARAMETER;
+    mFormant = aValue;
+    break;
+  case BLOCK:
+    if (aValue < getParamMin(BLOCK) || aValue > getParamMax(BLOCK))
+      return SoLoud::INVALID_PARAMETER;
+    mBlock = aValue;
+    break;
   }
   return SoLoud::SO_NO_ERROR;
 }
 
-int PitchShift::getParamCount() { return 3; }
+int PitchShift::getParamCount() { return 5; }
 
 const char *PitchShift::getParamName(unsigned int aParamIndex) {
   switch (aParamIndex) {
@@ -161,6 +201,10 @@ const char *PitchShift::getParamName(unsigned int aParamIndex) {
     return "Shift";
   case SEMITONES:
     return "Semitones";
+  case FORMANT:
+    return "Formant";
+  case BLOCK:
+    return "Block";
   }
   return "Wet";
 }
@@ -177,6 +221,10 @@ float PitchShift::getParamMax(unsigned int aParamIndex) {
     return kMaxShift;
   case SEMITONES:
     return 12.f * log2f(kMaxShift); // ~19.02
+  case FORMANT:
+    return kMaxFormant;
+  case BLOCK:
+    return kMaxBlock;
   }
   return 1;
 }
@@ -189,6 +237,10 @@ float PitchShift::getParamMin(unsigned int aParamIndex) {
     return kMinShift;
   case SEMITONES:
     return 12.f * log2f(kMinShift); // ~-39.86
+  case FORMANT:
+    return 0.f;
+  case BLOCK:
+    return kMinBlock;
   }
   return 1;
 }
@@ -197,6 +249,8 @@ PitchShift::PitchShift() {
   mWet = 1.0f;
   mShift = 1.0f;
   mSemitones = 0.0f;
+  mFormant = 0.0f;
+  mBlock = kDefBlock;
 }
 
 SoLoud::FilterInstance *PitchShift::createInstance() {

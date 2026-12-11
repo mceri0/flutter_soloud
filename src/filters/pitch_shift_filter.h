@@ -15,6 +15,8 @@ class PitchShiftInstance : public SoLoud::FilterInstance {
   unsigned int mChannelCount = 0;
   float mSampleRate = 0;
   float mLastShift = -1.0f;
+  float mLastFormant = -1.0f;
+  float mConfiguredBlock = 0;
   float *mInputChannels[MAX_CHANNELS] = {};
   float *mOutputChannels[MAX_CHANNELS] = {};
   std::vector<float> mOutputBuffer;
@@ -30,10 +32,16 @@ public:
 class PitchShift : public SoLoud::Filter {
 
 public:
-  enum FILTERATTRIBUTE { WET = 0, SHIFT = 1, SEMITONES = 2 };
+  enum FILTERATTRIBUTE { WET = 0, SHIFT = 1, SEMITONES = 2, FORMANT = 3, BLOCK = 4 };
   float mWet;
   float mShift;
   float mSemitones;
+  // 0: the formants move with the pitch. Above 0: they are kept where they
+  // were, then multiplied by this factor.
+  float mFormant;
+  // Length in seconds of the stretcher's analysis block: longer is cleaner on
+  // voices and costs more CPU.
+  float mBlock;
   virtual int getParamCount();
   virtual const char *getParamName(unsigned int aParamIndex);
   virtual unsigned int getParamType(unsigned int aParamIndex);
